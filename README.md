@@ -1,131 +1,96 @@
-# CoachFlow CRM — Production Edition
+# CoachFlow CRM
 
-A production-ready, high-performance multi-tenant CRM platform for coaching institutes.
+A multi-tenant CRM for coaching institutes with separate portals for a platform owner, institute admins, teachers, parents and students.
 
-CoachFlow empowers super-admins to onboard and monitor institutes, while allowing individual institute administrators, teachers, parents, and students to coordinate schedules, attendance tracking, exams/grades, invoicing, broadcasts, and notification alerts.
+**Live app:** https://coaching-crm-production.vercel.app
 
----
+## The problem
 
-## 🚀 Architectural & Security Highlights
+Coaching institutes manage batches, attendance, tests, fees and parent updates in different places. CoachFlow gives each role its own view of the same data: admins run the institute, teachers mark attendance and marks, and parents and students check progress and fees from their own portal.
 
-This production release implements enterprise-grade security and optimization measures:
+## Demo
 
-1. **Robust Security & Cryptography**
-   - **Credential Encryption at Rest**: WhatsApp tokens and other sensitive tenant credentials are encrypted symmetrically at the application layer using AES-256-CBC before database storage, using a secret `ENCRYPTION_KEY`.
-   - **Fail-Safe Auth Startup**: The server strictly requires a 32-byte `JWT_SECRET` environment variable and will throw a fatal error on startup if missing, eliminating default signature bypasses.
-   - **Row-Level Security (RLS)**: Enforced across all 16 relational database tables.
-   - **Password Security**: Reset tokens are immediately invalidated on use; passwords are typed and hashed securely using bcrypt rounds.
-   - **XSS & Injection Protection**: HTML entity sanitization wraps all user inputs rendered in administrative dashboards.
+- Live app: https://coaching-crm-production.vercel.app
+- Pages include `/admin`, `/dashboard/*`, `/institute/*`, `/parent/*`, `/student/*`, `/enroll`, `/login`
 
-2. **Performance & Scale**
-   - **Declarative Partitioning**: High-volume transaction tables (like `attendance`) are partitioned by date range in PostgreSQL, allowing fast querying and data pruning.
-   - **Foreign Key Indexing**: 23 custom indexes are configured across all join relationships, reducing index scan times on growing datasets.
-   - **Serialized Query Elimination**: API analytics and dashboards are restructured to query endpoints concurrently using `Promise.all` instead of synchronous bottlenecks.
-   - **N+1 Query Resolution**: Heavy database round-trips are eliminated by utilizing PostgREST relation embedding (nested selects) to fetch batch listings and student profiles in a single query.
-   - **HTTP Caching**: Standard endpoints return private non-cache headers by default, while analytical statistics carry optimized `Cache-Control` max-age durations.
+## Tech Stack
 
-3. **Code Quality**
-   - **Modular Component Design**: God components (like `admin/page.tsx`) have been deconstructed into distinct React tab modules (`DashboardTab`, `RevenueTab`, `MessagesTab`, `StudentsTab`, `ManagementTab`), maintaining a clean sidebar navigation layout.
-   - **Reconciliation Safety**: Direct DOM manipulations (such as editing `.innerHTML` directly inside React) are removed in favor of React state maps.
-   - **Memory Leak Protection**: Chart.js instances are registered to local canvas references and automatically clean up on unmount inside React `useEffect` destructors.
-   - **Supabase Type Safety**: Full typescript interfaces represent table constraints, giving all API queries autocomplete support.
+- Next.js 14 (App Router), React 18, TypeScript
+- Supabase (PostgreSQL)
+- JWT and bcrypt for auth, Zod for input validation
+- Recharts and Chart.js for charts
+- Nodemailer for email
+- Meta WhatsApp Cloud API for notifications and webhook
+- Razorpay webhook for invoice payments
+- Groq SDK for AI-assisted features
+- Docker and GitHub Actions keep-alive workflow
 
----
+## Features
 
-## 🛠️ Tech Stack
+- **Super admin:** onboard and approve institutes, view institute analytics, payments and students.
+- **Institute admin:** manage students, teachers, batches, attendance, exams and marks, fees and invoices, reports, and announcements.
+- **Teachers:** mark attendance and enter marks for their batches.
+- **Parents and students:** sign up with an invite, view attendance, marks, batches, fees and announcements.
+- **Enrollment:** public enrollment form and invite-code signup for parents.
+- **Auth:** login, logout, change password, forgot and reset password.
+- **Automation:** fee-reminder cron route, WhatsApp webhook, Razorpay payment webhook, and notification sending.
+- **Exports:** CSV report export and Excel import for students.
 
-- **Next.js 14** (App Router, React 18, TypeScript)
-- **Supabase (PostgreSQL)** database layers
-- **Nodemailer** for production transactional SMTP emails
-- **Meta WhatsApp Graph API** for template notification broadcasts
-- **Razorpay** for invoice payments webhook receivers
-- **Chart.js** for interactive analytics graphs
+## How It Works
 
----
+- Pages live under `src/app/`. API route handlers live under `src/app/api/`.
+- Auth uses JWT cookies, with passwords hashed by bcrypt. Roles are checked on server routes.
+- Data is stored in Supabase. SQL setup and maintenance scripts are in `scripts/` (migrations, RLS, indexes, seed).
+- Server-side encryption is used for stored WhatsApp credentials (`ENCRYPTION_KEY`). `JWT_SECRET` is required at startup.
+- Outbound messages, email, payments and cron are handled by dedicated API routes.
 
-## ⚙️ Setup & Installation
+## Getting Started
 
-### 1. Configure Environment Variables
-Create a `.env` file in the root directory:
+1. Create a `.env` file from `.env.example` and fill the Supabase, JWT, encryption, SMTP, cron and WhatsApp values.
+2. Install dependencies and run the dev server:
 
-```bash
-# Supabase connection
-NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
-NEXT_PUBLIC_SUPABASE_ANON_KEY="your-anon-key"
-SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
-
-# Authentication
-JWT_SECRET="your-strong-32-byte-secret"
-
-# Cryptographic key (32-byte hex for AES-256-CBC)
-ENCRYPTION_KEY="your-32-byte-hex-encryption-key"
-
-# SMTP Settings
-SMTP_HOST="smtp.mailtrap.io"
-SMTP_PORT=2525
-SMTP_USER="smtp-username"
-SMTP_PASS="smtp-password"
-SMTP_FROM="noreply@coachflow.com"
-
-# Cron Secret
-CRON_SECRET="your-cron-secret-token"
-
-# WhatsApp Webhook Verification
-WHATSAPP_VERIFY_TOKEN="coachflow_meta_verification"
-```
-
-### 2. Install Dependencies
 ```bash
 npm install
-```
-
-### 3. Run Database Migrations & Seeding
-Apply table structures, database indexes, and seed initial accounts:
-
-```bash
-# Run schema and index migrations
-npx tsx scripts/db-schema-migrations.ts
-npx tsx scripts/add-indexes.ts
-npx tsx scripts/create-rpc-size.ts
-
-# Seed mock demo data
-npx tsx scripts/seed-supabase.ts
-```
-
-### 4. Run Development Server
-```bash
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) to view the application.
 
----
+Open http://localhost:3000.
 
-## 🔑 Demo Credentials
+3. Run database setup scripts (see `scripts/`), or apply them to your Supabase project in order.
+4. Type check:
 
-After seeding, the database contains the following accounts:
-
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| **Super Admin** | `admin@platform.test` | `admin123` |
-| **Institute Admin** | `admin@brightfuture.test` | `admin123` |
-| **Teacher** | `priya@brightfuture.test` | `teacher123` |
-| **Student** | `aarav@brightfuture.test` | `student123` |
-
----
-
-## 📈 Database Schema Overview
-
-```mermaid
-erDiagram
-    institutes ||--o{ users_profile : contains
-    institutes ||--o{ batches : owns
-    users_profile ||--o{ batches : teaches
-    users_profile ||--o{ batch_students : enrolled
-    batches ||--o{ batch_students : groups
-    batches ||--o{ attendance : registers
-    users_profile ||--o{ attendance : attends
-    batches ||--o{ exams : tests
-    exams ||--o{ marks : scores
-    users_profile ||--o{ marks : gets
-    users_profile ||--o{ invoices : bills
+```bash
+npm run typecheck
 ```
+
+Production:
+
+```bash
+npm run build
+npm start
+```
+
+## Project Structure
+
+```text
+src/app/             Pages (admin, dashboard, institute, parent, student) and API routes
+src/app/api/         Auth, students, teachers, batches, attendance, exams, fees, invoices,
+                     reports, notifications, webhooks, cron
+scripts/             Database migrations, RLS, indexes, seeding, keep-alive
+admin_dashboard.html, dashboards.html   Early static dashboard pages
+Dockerfile, docker-compose.yml          Container setup
+```
+
+## Environment Variables
+
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `JWT_SECRET`, `ENCRYPTION_KEY`, `CRON_SECRET`, `APP_URL`, `GROQ_API_KEY`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `WHATSAPP_VERIFY_TOKEN`, `RAZORPAY_WEBHOOK_SECRET`, `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_NAME`, `SUPER_ADMIN_PASSWORD`, `APPWRITE_ENDPOINT`, `APPWRITE_PROJECT_ID`, `APPWRITE_API_KEY`, `NODE_ENV`
+
+## Highlights
+
+- Built role-based portals that share one database schema.
+- Added provider webhooks for WhatsApp and Razorpay with signature and token checks.
+- Wrote scripts to apply migrations, enable RLS and add indexes instead of doing them by hand.
+
+## Status
+
+Active. Live on Vercel.
